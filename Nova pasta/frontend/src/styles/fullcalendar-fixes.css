@@ -1,0 +1,13 @@
+/* Corrige contraste dos botões prev/next do FullCalendar */
+:root{
+  --fc-button-text-color: #1f2937;          /* cinza-800 */
+  --fc-button-bg-color: #f3f4f6;            /* cinza-100 */
+  --fc-button-border-color: #d1d5db;        /* cinza-300 */
+  --fc-button-hover-bg-color: #e5e7eb;      /* cinza-200 */
+  --fc-button-hover-border-color: #9ca3af;  /* cinza-400 */
+  --fc-button-active-bg-color: #e5e7eb;
+  --fc-button-active-border-color: #9ca3af;
+}
+
+/* garante que o ícone use a cor do texto (mask) */
+.fc .fc-button .fc-icon { opacity: 1; }

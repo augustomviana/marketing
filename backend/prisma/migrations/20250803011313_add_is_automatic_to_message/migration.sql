@@ -1,0 +1,1 @@
+-- placeholder for 20250803011313_add_is_automatic_to_message

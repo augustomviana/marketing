@@ -1,0 +1,37 @@
+/* FullCalendar DayGrid CSS (6.1.19) */
+.fc .fc-daygrid {
+    border-collapse: collapse;
+    border: 1px solid #ddd;
+    width: 100%;
+  }
+  .fc .fc-daygrid-day {
+    border: 1px solid #ddd;
+    height: 100px;
+    vertical-align: top;
+    background: #fff;
+  }
+  .fc .fc-day-today {
+    background: #f0f8ff;
+  }
+  .fc .fc-day-sat, .fc .fc-day-sun {
+    background: #fafafa;
+  }
+  .fc .fc-daygrid-day-number {
+    text-align: right;
+    padding: 2px 4px;
+    font-size: 0.9em;
+    color: #555;
+  }
+  .fc .fc-daygrid-event {
+    margin-top: 2px;
+    font-size: 0.85em;
+    padding: 2px 4px;
+    border-radius: 3px;
+    background-color: #3788d8;
+    border: 1px solid #3788d8;
+    color: white;
+  }
+  .fc .fc-daygrid-event:hover {
+    opacity: 0.9;
+  }
+  

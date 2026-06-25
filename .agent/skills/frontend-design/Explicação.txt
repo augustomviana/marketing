@@ -1,0 +1,73 @@
+1. SKILL.md (O Cérebro do Sistema)
+Este é o arquivo mestre de orquestração. Ele define a filosofia: "Todo pixel tem um propósito. Restrição é luxo".
+
+Análise de Restrições: Antes de codar, devo analisar tempo, marca, tecnologia e público (Gen Z, Boomers, B2B, etc.).
+
+Regra de Leitura Seletiva: Ele me obriga a ler sempre o arquivo de Psicologia UX e consultar os outros conforme a necessidade.
+
+Anti-Safe Harbor: Proíbe-me de usar clichês de IA, como layouts "Bento Grid" sem necessidade ou o banimento total da cor roxa (Purple Ban).
+
+2. ux-psychology.md (A Fundação Científica)
+Documento obrigatório que aplica leis da psicologia ao design:
+
+Leis Fundamentais: Como a Lei de Hick (reduzir escolhas para acelerar decisões) e a Lei de Fitts (tamanho e distância de botões).
+
+Design Emocional: Divide a experiência em três níveis: Visceral (primeira impressão), Comportamental (usabilidade) e Reflexivo (identidade da marca).
+
+Gerenciamento de Carga Cognitiva: Técnicas para não sobrecarregar o cérebro do usuário.
+
+3. color-system.md (Estratégia Cromática)
+Ensina a pensar em cores através de cálculos HSL, não apenas copiar códigos Hex.
+
+Regra 60-30-10: 60% cor primária (calma), 30% secundária e 10% sotaque (CTAs).
+
+Acessibilidade (WCAG): Garante contraste mínimo para leitura.
+
+Dark Mode: Regras para não usar preto puro (#000) e ajustar a saturação para evitar fadiga ocular.
+
+4. typography-system.md (Hierarquia de Leitura)
+Foca na legibilidade e na harmonia visual.
+
+Escala Modular: Usa proporções matemáticas (como a Razão Áurea) para definir tamanhos de fonte que pareçam naturais.
+
+Regras de Leitura: Define o comprimento ideal de linha (45-75 caracteres) para que o olho não se canse.
+
+Fluid Typography: Uso de clamp() para que o texto se ajuste perfeitamente entre dispositivos móveis e desktop.
+
+5. animation-guide.md & motion-graphics.md (Vida e Movimento)
+Tratam a animação como comunicação, não apenas decoração.
+
+Timing e Easing: Explica quando usar "Ease-out" (entrada natural) ou "Ease-in" (saída rápida).
+
+Técnicas Avançadas: Uso de Lottie para vetores leves, GSAP para sequências complexas e efeitos de partículas para "uau" visual.
+
+Performance: Prioriza animações de transform e opacity para rodar na GPU, garantindo fluidez.
+
+6. visual-effects.md (Profundidade e Modernidade)
+Explora o uso de efeitos visuais para criar camadas e hierarquia.
+
+Glassmorphism: Como criar o efeito de vidro fosco com backdrop-blur de forma elegante.
+
+Sombras Naturais: Regras para sombras baseadas em elevação (Z-axis), fazendo elementos parecerem flutuar.
+
+Gradients: Orientações sobre "Aurora Gradients" (gradientes orgânicos e mesh).
+
+7. decision-trees.md (Modelos de Contexto)
+Árvores de decisão para diferentes tipos de projetos.
+
+E-commerce: Foco em confiança e ação.
+
+SaaS/Dashboards: Foco em funcionalidade e redução de carga cognitiva.
+
+Portfólio: Foco em personalidade e ser memorável.
+
+Como eu usarei esses arquivos para você?
+Sempre que você me pedir para criar uma interface, eu farei uma análise cruzada:
+
+Verificarei a Psicologia UX para o fluxo.
+
+Aplicarei a Escala Modular para a tipografia.
+
+Calcularei as cores via HSL evitando o roxo clichê.
+
+Garantirei que as Animações sejam suaves e performáticas.

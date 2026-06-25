@@ -1,0 +1,723 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+  extensions        = [vector]
+}
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relacionamentos
+  users     User[]
+  members   Member[]
+  campaigns Campaign[] @relation("WorkspaceCampaigns")
+
+  contacts      Contact[]
+  groups        Group[]
+  contactGroups ContactGroup[] // Relação reversa: todos os ContactGroup deste workspace
+}
+
+model User {
+  id                 String            @id @default(uuid())
+  name               String
+  email              String            @unique
+  passwordHash       String
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  deletedAt          DateTime?
+  role               String            @default("user")
+  mustChangePassword Boolean           @default(false)
+  contacts           Contact[]         @relation("UserContacts")
+  conversations      Conversation[]
+  GMapExtractions    GMapExtraction[]
+  invitedMembers     Member[]          @relation("InvitedBy")
+  member             Member?
+  sessions           Session[]
+  whatsappSessions   WhatsappSession[]
+  ownedCampaigns     Campaign[]        @relation("UserOwnedCampaigns")
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  groups      Group[] // Relação reversa: todos os grupos que o usuário criou/é dono
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  valid     Boolean  @default(true)
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model WhatsappSession {
+  id               String               @id @default(uuid())
+  userId           String
+  phoneNumber      String?
+  status           String               @default("INITIALIZING")
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  valid            Boolean              @default(true)
+  sessionData      Json?
+  qrCode           String?
+  whatsappMessages WhatsappMessage[]
+  sessionLogs      WhatsappSessionLog[]
+  user             User                 @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model WhatsappMessage {
+  id                String          @id @default(uuid())
+  wppMessageId      String          @unique
+  whatsappSessionId String
+  from              String
+  to                String
+  body              String
+  type              String?
+  timestamp         DateTime
+  isFromMe          Boolean
+  read              Boolean         @default(false)
+  ack               Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  aiResponse        String?
+  aiScore           Float?
+  intent            String?
+  processedBy       String?
+  sentiment         String?
+  whatsappSession   WhatsappSession @relation(fields: [whatsappSessionId], references: [id])
+
+  @@index([whatsappSessionId])
+  @@index([from])
+}
+
+model Conversation {
+  id                   String                @id @default(uuid())
+  userId               String
+  contactNumber        String
+  contactName          String?
+  lastMessage          String?
+  lastTimestamp        DateTime?
+  unreadCount          Int                   @default(0)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  user                 User                  @relation(fields: [userId], references: [id])
+  conversationMessages ConversationMessage[]
+
+  @@unique([userId, contactNumber])
+}
+
+model ConversationMessage {
+  id             String       @id @default(uuid())
+  conversationId String
+  from           String
+  to             String
+  body           String
+  isFromMe       Boolean
+  timestamp      DateTime
+  read           Boolean      @default(false)
+  delivered      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  wppMessageId   String?      @unique
+  errorMessage   String?
+  status         String?
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+}
+
+model Contact {
+  id           String    @id @default(uuid())
+  userId       String
+  workspaceId  String // FK para Workspace para controle multi-tenant
+  phoneNumber  String
+  avatarUrl    String?
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  blocked      Boolean   @default(false)
+  customFields Json?
+  importedFrom String?
+  lastSyncedAt DateTime?
+  name         String
+  origin       String?
+  sessionId    String
+  deletedAt    DateTime?
+  waId         String?
+  photoUrl     String?
+
+  // Relações
+  auditLogs AuditLog[]     @relation("ContactAuditLogs")
+  user      User           @relation("UserContacts", fields: [userId], references: [id])
+  workspace Workspace      @relation(fields: [workspaceId], references: [id]) // Relação com Workspace
+  groups    ContactGroup[]
+  tags      ContactTag[]
+  Lead      Lead[]
+
+  // Constrangimentos e índices
+  @@unique([userId, phoneNumber, workspaceId])
+  @@index([workspaceId]) // Índice para otimizar queries por workspace
+  @@index([name])
+  @@index([sessionId])
+  @@index([origin])
+  @@index([createdAt])
+  @@index([updatedAt])
+  @@index([blocked])
+  @@index([deletedAt])
+}
+
+model ContactBlacklist {
+  id          String   @id @default(uuid())
+  workspaceId String?
+  phoneNumber String
+  waId        String?
+  createdAt   DateTime @default(now())
+  userId      String?
+  reason      String?
+}
+
+model Group {
+  id           String    @id @default(uuid())
+  userId       String // (NOVO) FK para User (proprietário/criador original do grupo)
+  workspaceId  String // FK para Workspace
+  name         String
+  chatId       String?
+  sessionId    String
+  origin       String?
+  lastSyncedAt DateTime?
+  status       String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+  photoUrl     String?
+  avatarUrl    String?
+
+  // Relações
+  user      User           @relation(fields: [userId], references: [id])
+  workspace Workspace      @relation(fields: [workspaceId], references: [id])
+  contacts  ContactGroup[]
+  tags      GroupTag[]
+  auditLogs AuditLog[]     @relation("GroupAuditLogs")
+
+  // NOVO: Garante unicidade por workspace + nome
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([sessionId])
+  @@index([status])
+  @@index([chatId])
+}
+
+model ContactGroup {
+  id          String @id @default(uuid())
+  contactId   String
+  groupId     String
+  workspaceId String // (NOVO) FK explícito para isolar relação por workspace
+
+  contact   Contact   @relation(fields: [contactId], references: [id])
+  group     Group     @relation(fields: [groupId], references: [id])
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+
+  @@unique([contactId, groupId, workspaceId])
+  @@index([contactId])
+  @@index([groupId])
+  @@index([workspaceId])
+}
+
+model ContactTag {
+  contactId String
+  tagId     String
+  createdAt DateTime @default(now())
+  id        String   @id @default(uuid())
+  contact   Contact  @relation(fields: [contactId], references: [id])
+  tag       Tag      @relation("TagToContactTag", fields: [tagId], references: [id])
+
+  @@unique([contactId, tagId])
+  @@index([contactId])
+  @@index([tagId])
+}
+
+model GroupTag {
+  id      String @id @default(uuid())
+  groupId String
+  tag     String
+  group   Group  @relation(fields: [groupId], references: [id])
+
+  @@unique([groupId, tag])
+  @@index([tag])
+}
+
+model AuditLog {
+  id         String    @id @default(uuid())
+  action     String
+  entity     String
+  entityId   String
+  userId     String
+  payload    Json?
+  createdAt  DateTime  @default(now())
+  contactId  String?
+  groupId    String?
+  aiDecision String?
+  aiScore    Float?
+  aiVersion  String?   @db.VarChar(64)
+  feedback   String?   @db.VarChar(16)
+  feedbackAt DateTime?
+  feedbackBy String?
+  contact    Contact?  @relation("ContactAuditLogs", fields: [contactId], references: [id])
+  group      Group?    @relation("GroupAuditLogs", fields: [groupId], references: [id])
+
+  @@index([entity])
+  @@index([entityId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model AiAuditLog {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String?
+  action      String
+  entity      String?
+  entityId    String?
+  prompt      String?
+  response    String?
+  aiVersion   String?  @db.VarChar(64)
+  aiScore     Float?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([entity])
+  @@index([createdAt])
+}
+
+model Tag {
+  id          String       @id @default(uuid())
+  name        String       @unique
+  color       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  contactTags ContactTag[] @relation("TagToContactTag")
+
+  leadTags LeadTag[] @relation("TagToLeadTag")
+}
+
+model Campaign {
+  id                Int                       @id @default(autoincrement())
+  deletedAt         DateTime?
+  nome              String                    @unique
+  created_at        DateTime                  @default(now())
+  updated_at        DateTime                  @updatedAt
+  fields            CampaignFieldDefinition[]
+  logs              CampaignLog[]
+  leads             Lead[]
+  initialMessage    String?
+  session_id        String?                   @db.Uuid
+  whatsappSessionId String?
+
+  // (multi-usuário, opcional)
+  ownerId String?
+  owner   User?   @relation("UserOwnedCampaigns", fields: [ownerId], references: [id])
+
+  // Associação direta e clara com o Workspace para suporte a multi-tenant e compartilhamento
+  workspaceId String // FK para Workspace, obrigatório para garantir visibilidade compartilhada
+  workspace   Workspace @relation("WorkspaceCampaigns", fields: [workspaceId], references: [id])
+
+  // (prompt para refino LLM por campanha)
+  llm_system_prompt String?
+
+  // campos opcionais para contexto de IA**
+  description String?
+  benefits    String?
+  faq         String?
+
+  //  última vez que o responsável (ownerId) foi alterado/delegado
+  delegatedAt DateTime? @db.Timestamp(6)
+
+  // NOVO: identifica campanhas “de sistema” (ex.: SPONTANEOUS)
+  systemKey String?
+
+  ragKnowledges RagKnowledge[]
+
+  @@unique([workspaceId, systemKey])
+}
+
+model CampaignFieldDefinition {
+  id         Int       @id @default(autoincrement())
+  campaignId Int
+  label      String
+  type       FieldType
+  options    Json?
+  required   Boolean   @default(false)
+  order      Int?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  campaign   Campaign  @relation(fields: [campaignId], references: [id])
+
+  @@index([campaignId])
+}
+
+model Lead {
+  id                      Int                 @id @default(autoincrement())
+  nome                    String
+  whatsapp                String
+  campanha_id             Int
+  status                  LeadStatus          @default(Entrada)
+  campos_personalizados   Json?
+  created_at              DateTime            @default(now())
+  updated_at              DateTime            @updatedAt
+  opt_out                 Boolean             @default(false)
+  initial_message_sent_at DateTime?
+  initial_message_id      String?
+  llm_thread_id           String?
+  mensagens               Message[]
+  calendarEvents          LeadCalendarEvent[] @relation("LeadCalendarEvents")
+
+  // NOVOS CAMPOS
+  isSpontaneous Boolean @default(false)
+  responsibleId String?
+  contactId     String?
+
+  responsible Member?  @relation(fields: [responsibleId], references: [id], onDelete: SetNull)
+  contact     Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  logs     CampaignLog[]
+  campaign Campaign      @relation(fields: [campanha_id], references: [id])
+  leadTags LeadTag[]
+
+  @@index([isSpontaneous])
+  @@index([responsibleId])
+  @@index([contactId])
+}
+
+model Message {
+  id           Int      @id @default(autoincrement())
+  lead_id      Int
+  mensagem     String
+  status       String
+  enviado_em   DateTime @default(now())
+  erro         String?
+  is_automatic Boolean  @default(false)
+  lead         Lead     @relation(fields: [lead_id], references: [id])
+}
+
+model CampaignLog {
+  id          Int      @id @default(autoincrement())
+  campaign_id Int
+  lead_id     Int?
+  action      String
+  payload     Json?
+  timestamp   DateTime @default(now())
+  campaign    Campaign @relation(fields: [campaign_id], references: [id])
+  lead        Lead?    @relation(fields: [lead_id], references: [id])
+}
+
+model GMapExtraction {
+  id           String           @id @default(uuid())
+  userId       String
+  searchTerm   String
+  status       ExtractionStatus @default(PENDING)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  erroMsg      String?
+  totalLeads   Int?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  cancelled    Boolean          @default(false)
+  progress     Int?
+  statusDetail String?
+  log          Json?
+  deletedAt    DateTime?
+  user         User             @relation(fields: [userId], references: [id])
+  leads        GMapLead[]       @relation("ExtractionLeads")
+}
+
+model GMapLead {
+  id             String         @id @default(uuid())
+  extractionId   String
+  name           String
+  phone          String
+  email          String?
+  address        String?
+  website        String?
+  category       String?
+  plusCode       String?
+  closingHour    String?
+  instagram      String?
+  facebook       String?
+  linkedin       String?
+  twitter        String?
+  imagesFolder   String?
+  status         GMapLeadStatus @default(NEW)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  ratings        Float?
+  reviews        Int?
+  latitude       Float?
+  longitude      Float?
+  photoReference String?
+  extraction     GMapExtraction @relation("ExtractionLeads", fields: [extractionId], references: [id])
+
+  @@unique([name, phone, website])
+  @@index([extractionId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  message   String
+  timestamp DateTime @default(now())
+
+  @@index([timestamp])
+}
+
+model SystemConfig {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model AiConfig {
+  id          String   @id @default(uuid())
+  workspaceId String
+  provider    String
+  apiKey      String
+  enabled     Boolean  @default(true)
+  options     Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, provider])
+  @@index([workspaceId])
+}
+
+model RagKnowledge {
+  id          String   @id @default(uuid())
+  workspaceId String
+  campaignId  Int? // FK para Campaign, pode ser null (documentos gerais)
+  sourceType  String
+  sourceName  String
+  rawText     String
+  status      String   @default("PENDING") // PENDING, VECTORIZED, ERROR
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lastError   String?
+
+  campaign Campaign?   @relation(fields: [campaignId], references: [id])
+  vectors  RagVector[]
+
+  @@index([workspaceId])
+  @@index([status])
+  @@index([campaignId])
+}
+
+model RagVector {
+  id               String                 @id @default(uuid())
+  knowledgeId      String
+  workspaceId      String
+  embedding        Float[] // Salva embedding como array de float
+  embedding_vector Unsupported("vector")?
+  status           String                 @default("READY")
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime?              @updatedAt
+
+  RagKnowledge RagKnowledge @relation(fields: [knowledgeId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([status])
+}
+
+model Member {
+  id          String       @id @default(uuid())
+  userId      String       @unique
+  workspaceId String
+  role        MemberRole   @default(VIEWER)
+  status      MemberStatus @default(PENDING)
+  invitedById String?
+  invitedAt   DateTime?    @default(now())
+  acceptedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  invitedBy   User?        @relation("InvitedBy", fields: [invitedById], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id])
+  Lead        Lead[]
+}
+
+model AutoReply {
+  id          String   @id @default(uuid())
+  trigger     String
+  response    String
+  status      String
+  usedCount   Int      @default(0)
+  workspaceId String
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([workspaceId])
+}
+
+model Integration {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  type        String
+  url         String
+  apiKey      String?
+  httpMethod  String
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ClientModuleConfig {
+  id          String   @id @default(uuid())
+  workspaceId String
+  moduleName  String
+  enabled     Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, moduleName])
+  @@index([workspaceId])
+}
+
+model RoleModulePermission {
+  id          String     @id @default(uuid())
+  workspaceId String
+  role        MemberRole // Exemplo: ADMIN, EDITOR, VIEWER
+  moduleName  String
+  enabled     Boolean    @default(true)
+  updatedAt   DateTime   @updatedAt
+  createdAt   DateTime   @default(now())
+
+  @@unique([workspaceId, role, moduleName])
+  @@index([workspaceId])
+}
+
+model WhatsappSessionLog {
+  id                String   @id @default(uuid())
+  whatsappSessionId String
+  eventType         String
+  eventTimestamp    DateTime @default(now())
+  ipAddress         String?
+  deviceInfo        String?
+  additionalData    Json?
+
+  whatsappSession WhatsappSession @relation(fields: [whatsappSessionId], references: [id])
+
+  @@index([whatsappSessionId])
+  @@index([eventTimestamp])
+}
+
+model GoogleOAuthToken {
+  id           String    @id @default(cuid())
+  provider     String    @default("google")
+  userId       String
+  workspaceId  String
+  accessToken  String
+  refreshToken String?
+  idToken      String?
+  tokenType    String?
+  scope        String?
+  expiryDate   DateTime?
+  syncToken    String?
+  lastSyncAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, provider])
+  @@index([userId])
+  @@index([workspaceId]) // <- multi-tenant
+}
+
+model LeadCalendarEvent {
+  id               String    @id @default(cuid())
+  leadId           Int // mude para String se Lead usa UUID
+  lead             Lead      @relation("LeadCalendarEvents", fields: [leadId], references: [id])
+  workspaceId      String
+  userId           String
+  googleCalendarId String
+  googleEventId    String    @unique
+  status           String
+  startUtc         DateTime
+  endUtc           DateTime
+  timezone         String    @default("America/Sao_Paulo")
+  hasMeetLink      Boolean   @default(true)
+  lastSyncAt       DateTime?
+  rawSnapshot      Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([leadId, workspaceId])
+  @@index([userId]) // <- listar eventos do criador
+  @@index([lastSyncAt]) // <- varreduras incrementais
+}
+
+// Pivot N:N para tags de Lead 
+model LeadTag {
+  id        String   @id @default(uuid())
+  leadId    Int
+  tagId     String
+  createdAt DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation("TagToLeadTag", fields: [tagId], references: [id])
+
+  @@unique([leadId, tagId])
+  @@index([leadId])
+  @@index([tagId])
+}
+
+enum LeadStatus {
+  Entrada
+  Reconhecimento
+  Negociacao
+  Decisao
+  Fechamento
+}
+
+enum FieldType {
+  TEXT
+  NUMBER
+  SELECT
+  RADIO
+}
+
+enum ExtractionStatus {
+  PENDING
+  RUNNING
+  FINISHED
+  FAILED
+}
+
+enum GMapLeadStatus {
+  NEW
+  IMPORTED
+  IGNORED
+  ERROR
+}
+
+enum MemberRole {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum MemberStatus {
+  ACTIVE
+  DISABLED
+  PENDING
+}
